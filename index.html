@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>坦克大战 · Battle City</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #161616;
+    --accent: #f7d51d;
+    --accent-dim: #7a6a1d;
+    --text: #e8e8e8;
+    --muted: #8a8a8a;
+    --brick: #a3422a;
+    --enemy: #c8c8c8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(ellipse at 50% 0%, #1a1a1a 0%, var(--bg) 70%);
+    color: var(--text);
+    font-family: "Press Start 2P", "Courier New", monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+    min-height: 100vh;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* ---- HUD ---- */
+  .hud {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: 100%;
+    max-width: 660px;
+    gap: 12px;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .hud .left, .hud .right { display: flex; flex-direction: column; gap: 6px; }
+  .hud .right { align-items: flex-end; }
+  .hud .center { text-align: center; color: var(--accent); font-size: 13px; text-shadow: 0 0 8px rgba(247,213,29,.4); }
+  .hud .label { color: var(--muted); font-size: 8px; }
+  .hud .value { color: var(--text); font-size: 12px; }
+  .lives { display: flex; gap: 4px; }
+  .life-icon {
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border: 1px solid #000;
+    position: relative;
+  }
+  .life-icon::after {
+    content: ""; position: absolute; top: 3px; left: 6px; width: 2px; height: 6px; background: #000;
+  }
+
+  /* ---- Game frame ---- */
+  .stage {
+    position: relative;
+    background: #000;
+    border: 3px solid #333;
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #000, 0 0 40px rgba(0,0,0,.8), 0 0 80px rgba(247,213,29,.06);
+    line-height: 0;
+  }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  /* ---- Overlays ---- */
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; text-align: center; padding: 20px;
+    background: rgba(0,0,0,.82);
+    z-index: 5;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 { color: var(--accent); font-size: 26px; text-shadow: 0 0 14px rgba(247,213,29,.5); line-height: 1.4; }
+  .overlay h2 { color: #ff5555; font-size: 22px; text-shadow: 0 0 12px rgba(255,85,85,.5); }
+  .overlay .sub { color: var(--muted); font-size: 9px; line-height: 2; }
+  .overlay .score-big { color: #fff; font-size: 13px; }
+  .btn {
+    font-family: inherit; font-size: 12px; letter-spacing: 1px;
+    color: #000; background: var(--accent);
+    border: none; border-radius: 2px; padding: 12px 22px; cursor: pointer;
+    box-shadow: 0 3px 0 #8a7300;
+    transition: transform .05s ease;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 0 0 #8a7300; }
+  .blink { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* ---- Help ---- */
+  .help { color: var(--muted); font-size: 8px; line-height: 2; text-align: center; letter-spacing: 1px; }
+  .help kbd {
+    background: #1e1e1e; border: 1px solid #3a3a3a; border-bottom-width: 3px;
+    border-radius: 3px; padding: 2px 6px; color: #ddd; font-family: inherit;
+  }
+
+  /* ---- Touch controls ---- */
+  .touch {
+    display: none;
+    gap: 16px; align-items: flex-end; margin-top: 6px;
+  }
+  .dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 4px; }
+  .dpad button {
+    background: #1e1e1e; border: 1px solid #3a3a3a; color: #ddd;
+    font-size: 20px; border-radius: 6px; cursor: pointer;
+  }
+  .dpad button:active { background: var(--accent); color: #000; }
+  .fire {
+    width: 108px; height: 108px; border-radius: 50%;
+    background: #3a1111; border: 2px solid #ff5555; color: #ff5555;
+    font-size: 12px; font-family: inherit; letter-spacing: 1px; cursor: pointer;
+  }
+  .fire:active { background: #ff5555; color: #000; }
+
+  @media (pointer: coarse) {
+    .touch { display: flex; }
+    .help { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hud">
+      <div class="left">
+        <div class="label">SCORE · 得分</div>
+        <div class="value" id="score">000000</div>
+        <div class="label">HI-SCORE · 最高分</div>
+        <div class="value" id="hiscore">000000</div>
+      </div>
+      <div class="center" id="stageLabel">STAGE 1</div>
+      <div class="right">
+        <div class="label">LIVES · 生命</div>
+        <div class="lives" id="lives"></div>
+        <div class="label">ENEMIES · 敌军</div>
+        <div class="value" id="enemies">20</div>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="game" width="624" height="624"></canvas>
+
+      <div class="overlay" id="startScreen">
+        <h1>坦克大战</h1>
+        <div class="sub">BATTLE CITY · 保卫你的基地</div>
+        <button class="btn" id="startBtn">START · 开始</button>
+        <div class="sub blink">PRESS ENTER 按回车开始</div>
+      </div>
+
+      <div class="overlay hidden" id="pauseScreen">
+        <h1>暂停</h1>
+        <div class="sub">PAUSED · 按 P 继续</div>
+      </div>
+
+      <div class="overlay hidden" id="clearScreen">
+        <h1>过关！</h1>
+        <div class="score-big" id="clearScore"></div>
+      </div>
+
+      <div class="overlay hidden" id="gameoverScreen">
+        <h2>GAME OVER</h2>
+        <div class="score-big" id="finalScore"></div>
+        <button class="btn" id="restartBtn">再玩一次 · RETRY</button>
+      </div>
+    </div>
+
+    <div class="help">
+      <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 &nbsp;·&nbsp; <kbd>空格</kbd>/<kbd>J</kbd> 射击 &nbsp;·&nbsp; <kbd>P</kbd> 暂停 &nbsp;·&nbsp; <kbd>M</kbd> 静音
+    </div>
+
+    <div class="touch">
+      <div class="dpad">
+        <div></div><button data-dir="up">▲</button><div></div>
+        <button data-dir="left">◀</button><div></div><button data-dir="right">▶</button>
+        <div></div><button data-dir="down">▼</button><div></div>
+      </div>
+      <button class="fire" id="fireBtn">FIRE<br>射击</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
